@@ -5,6 +5,8 @@
 [![Tests](https://github.com/solutionforest/filament-loginguard/actions/workflows/tests.yml/badge.svg)](https://github.com/solutionforest/filament-loginguard/actions/workflows/tests.yml)
 [![PHPStan](https://github.com/solutionforest/filament-loginguard/actions/workflows/phpstan.yml/badge.svg)](https://github.com/solutionforest/filament-loginguard/actions/workflows/phpstan.yml)
 [![Fix Code Style](https://github.com/solutionforest/filament-loginguard/actions/workflows/fix-code-style.yml/badge.svg)](https://github.com/solutionforest/filament-loginguard/actions/workflows/fix-code-style.yml)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/solution-forest/filament-loginguard.svg?style=flat-square)](https://packagist.org/packages/solution-forest/filament-loginguard)
+[![Total Downloads](https://img.shields.io/packagist/dt/solution-forest/filament-loginguard.svg?style=flat-square)](https://packagist.org/packages/solution-forest/filament-loginguard)
 ![PHP 8.3 | 8.4](https://img.shields.io/badge/PHP-8.3%20%7C%208.4-777bb4?logo=php&logoColor=white)
 ![Laravel 12 | 13](https://img.shields.io/badge/Laravel-12%20%7C%2013-ff2d20?logo=laravel&logoColor=white)
 ![Filament 5](https://img.shields.io/badge/Filament-5-f59e0b)
@@ -19,23 +21,23 @@ Persistent brute-force protection with escalating IP and email lockouts, self-se
 
 ## Why
 
-Filament already throttles its login page at 5 attempts per minute per IP. That stops the simplest scripts, but it leaves real gaps:
+Filament ships with rate limiting on the login page — 5 attempts per minute per IP — which is a solid first line of defence. LoginGuard extends it with a persistent lockout layer that covers the scenarios rate limiting alone does not:
 
-- **No memory.** Throttling forgets everything every minute — an attacker can keep probing forever, just a little slower.
-- **No per-account protection.** A bot rotating IPs can hammer one email address, and a bot rotating emails can hammer one IP.
-- **No escalation.** Every minute looks the same, so a determined attacker is never really stopped.
-- **No visibility.** You can't see who is attacking you, from where, or lock anyone out manually.
+- **Memory across windows.** Rate limiting resets every minute, while LoginGuard tracks failures across minutes, hours and days.
+- **Per-account protection.** A bot rotating IPs can target one email address, and a bot rotating emails can target one IP. LoginGuard aggregates both dimensions.
+- **Escalation.** Repeated lockouts get progressively longer — minutes → hours → days — so a persistent attacker is progressively slowed.
+- **Visibility.** An admin UI shows who is being targeted, from where, and lets you lock or unlock accounts manually.
 
-Filament LoginGuard adds the missing lockout layer on top of Filament's throttle: persistent tracking, escalating bans, per-email and per-IP protection, self-service unlock for the people caught in the crossfire, and an admin UI.
+In short: Filament's throttle handles casual misuse, and LoginGuard adds the persistent, escalating layer for determined attacks.
 
 ## Features
 
 ### Brute-force protection
 
 - **Persistent tracking.** Failed attempts are recorded per (IP, email) pair — not per minute.
-- **Escalating lockouts.** The first lockout lasts `initial_minutes`; the 2nd, 3rd and later ones step up through `escalation_hours` (e.g. 1 day, 3 days, 7 days+). The ladder lives in its own append-only table, so cleanup never resets it.
+- **Escalating lockouts.** The first lockout lasts `initial_minutes`, and the 2nd, 3rd and later ones step up through `escalation_hours` (e.g. 1 day, 3 days, 7 days+). The ladder lives in its own append-only table, so cleanup never resets it.
 - **Cross-email and cross-IP aggregation.** With `tracking.per_ip`, the sum of attempts across all emails from one IP triggers an IP lockout — rotating emails doesn't help. `tracking.per_email` does the same across IPs for one email.
-- **Attempt decay window.** Failures only accumulate inside the same `attempts_window_minutes` window; a slow drip just under the window length never reaches the threshold.
+- **Attempt decay window.** Failures only accumulate inside the same `attempts_window_minutes` window, so a slow drip just under the window length never reaches the threshold.
 - **Whitelists.** IPs and emails that are never locked out. Localhost is whitelisted by default.
 - **Self-service unlock.** The lockout email can carry a signed, single-use "unlock now" link, so a real owner can clear a lock without waiting (see [Limits](#limits)).
 - **Admin notifications.** Email admins on every lockout, with a per-IP cooldown and optional queueing. A `LoginLockedOut` event fires too, for Slack / webhooks.
@@ -44,8 +46,8 @@ Filament LoginGuard adds the missing lockout layer on top of Filament's throttle
 ### Session management
 
 - **Active-session listing** with a human-readable "last active" state and one-click revoke.
-- **New-device detection.** Each login's browser + platform is fingerprinted; the first sighting is flagged and can email the account owner.
-- **Concurrent-session limits.** Cap sessions per user; the oldest are evicted first.
+- **New-device detection.** Each login's browser + platform is fingerprinted, and the first sighting is flagged and can email the account owner.
+- **Concurrent-session limits.** Cap sessions per user. The oldest sessions are evicted first.
 
 ### My Devices (self-service)
 
@@ -67,7 +69,7 @@ The device cap removes the oldest inactive identities. Active devices and the id
 
 ### IP intelligence (GeoIP enrichment)
 
-A foundation layer that resolves the login IP to country / city / ASN / coordinates (MaxMind GeoLite2) and flags "new country / new ASN" per account. It **only produces signals** — it never blocks. Off by default; see [IP intelligence](#ip-intelligence).
+A foundation layer that resolves the login IP to country / city / ASN / coordinates (MaxMind GeoLite2) and flags "new country / new ASN" per account. It **only produces signals** — it never blocks. Off by default (see [IP intelligence](#ip-intelligence)).
 
 ### Admin interface
 
@@ -80,6 +82,8 @@ A foundation layer that resolves the login IP to country / city / ASN / coordina
 ![Login Attempts page](.github/art/attempts-page.png)
 
 ![User Sessions page](.github/art/sessions-page.png)
+
+![My Devices page](.github/art/my-devices-page.png)
 
 ## Requirements
 
@@ -152,6 +156,19 @@ Without these, the first export attempt fails with a "table not found" error (`e
 
 The package hooks into Laravel's core auth events rather than any specific UI, so it protects **every** login flow that goes through `Auth::attempt()` — native Laravel (Breeze, the starter kits), Filament, and custom controllers alike.
 
+```mermaid
+flowchart TD
+    A["Login attempt"] --> B{"IP or email\nlocked out?"}
+    B -- Yes --> C["Throw ValidationException\n(lockout message)"]
+    B -- No --> D{"Credentials\nvalid?"}
+    D -- No --> E["Record failure\nfor (IP, email)"]
+    E --> F{"Threshold\nreached?"}
+    F -- No --> G["Show login error"]
+    F -- Yes --> H["Lock out IP / email\n+ notify admins"]
+    D -- Yes --> I["Reset pair counter\n+ release email lock"]
+    I --> J["Login succeeds\n+ session tracking"]
+```
+
 | Event | Action |
 | --- | --- |
 | `Illuminate\Auth\Events\Attempting` | If the IP or email is locked out, a `ValidationException` with the lockout message is thrown before any credential work. |
@@ -211,7 +228,7 @@ The feature is **off by default** and optional — it needs the `geoip2/geoip2` 
    **Option B — manual download.** In the MaxMind account portal open **GeoIP / GeoLite → Download Files** and download the `GeoLite2-Country`, `GeoLite2-City` and/or `GeoLite2-ASN` archives in `.mmdb` (binary) format (GZIP/ZIP/SHA256), extract them, and place the `.mmdb` files somewhere private (e.g. `storage/app/geoip/`). Use *Show archived database files* for releases from the last 30 days.
 
    > [!WARNING]
-   > The GeoLite EULA requires you to **keep the data up to date** — replace the databases within 30 days of each new release. Manual downloads won't remind you; `geoipupdate` + cron does it automatically.
+   > The GeoLite EULA requires you to **keep the data up to date** — replace the databases within 30 days of each new release. Manual downloads won't remind you, whereas `geoipupdate` + cron does it automatically.
 
    > [!NOTE]
    > Behind a firewall, allow outbound HTTPS (443) to `download.maxmind.com`, `updates.maxmind.com`, and — since downloads redirect to R2 presigned URLs — `mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com`. Your HTTP client must also follow redirects.
@@ -231,7 +248,7 @@ The feature is **off by default** and optional — it needs the `geoip2/geoip2` 
    ],
    ```
 
-   Each database is independent — configure only what you have. `country` is the cheapest signal; `asn` is very stable; `city` also provides country plus coordinates.
+   Each database is independent — configure only what you have. `country` is the cheapest signal, `asn` is very stable, and `city` also provides country plus coordinates.
 
 4. Verify your setup:
 
@@ -251,7 +268,7 @@ IP intelligence is deliberately **fail-safe**. If it's disabled, the package is 
 Resolved IP location is personal data. Before enabling, consider your obligations under GDPR / CCPA / local law:
 
 - It is **off by default** — nothing is collected until you opt in.
-- The raw IP is already stored by the lockout layer; this feature additionally stores a country code, city and ASN. Keep it scoped to what you need (e.g. country + ASN only, skipping `city` and coordinates).
+- The raw IP is already stored by the lockout layer. This feature additionally stores a country code, city and ASN. Keep it scoped to what you need (e.g. country + ASN only, skipping `city` and coordinates).
 - Treat `filament_loginguard_location_history` like your other security logs and define a retention policy for it.
 - Disclose this in your privacy policy.
 
@@ -264,6 +281,20 @@ php artisan vendor:publish --tag="filament-loginguard-config"
 ```
 
 Every option has a default and is documented inline. Here is the full published config, grouped into six sections — `lockout` (brute-force protection), `sessions` (active-session tracking), `devices` (device identity for My Devices), `ip_intel` (GeoIP enrichment), `maintenance` (optional auto-scheduling) and `pages` (admin page wiring):
+
+| Section | Key switches | Default |
+| --- | --- | --- |
+| `lockout` | `enabled`, `max_attempts`, `initial_minutes`, `escalation_hours` | On, 10 attempts, 15 min, [24h, 72h, 168h] |
+| `lockout.tracking` | `per_ip`, `per_email`, `guards` | Both on, all guards |
+| `lockout.notifications` | `enabled`, `self_unlock.enabled` | Notifications on, self-unlock off |
+| `sessions` | `enabled`, `concurrent_limit` | On, unlimited |
+| `devices` | `enabled`, `retention_days`, `max_devices_per_user` | On, 90 days, 20 |
+| `ip_intel` | `enabled`, `novelty_window_days` | **Off**, 90 days |
+| `maintenance` | `cleanup_attempts.enabled`, `cleanup_sessions.enabled` | Both off (schedule manually) |
+| `pages` | `attempts.enabled`, `sessions.enabled`, `my_devices.enabled` | All on |
+
+<details>
+<summary>Full configuration reference</summary>
 
 ```php
 return [
@@ -413,12 +444,14 @@ return [
 ];
 ```
 
+</details>
+
 ### Authorization
 
 > [!WARNING]
 > Both admin pages are visible to **any authenticated panel user** by default. Restrict them with the `authorize` option, which accepts a permission/ability name checked via `$user->can(...)`. Use the split keys for finer control: `authorize_view` gates viewing, and `authorize_unblock` / `authorize_revoke` gate the security actions.
 
-**With `spatie/laravel-permission`** (e.g. when using Filament Shield), the string is a permission name — create the permission and assign it to a role; no Gate is required:
+**With `spatie/laravel-permission`** (e.g. when using Filament Shield), the string is a permission name — create the permission and assign it to a role, with no Gate required:
 
 ```php
 // config/filament-loginguard.php
@@ -549,12 +582,9 @@ Planned features, roughly in the order they are likely to land. Suggestions and 
 
 - [ ] **Progressive response & CAPTCHA** — soften the cliff between "allowed" and "locked out" with a CAPTCHA step before the lockout.
 - [ ] **Risk-based login (adaptive authentication)** — score every login from signals the package already collects and respond proportionally. *(The IP-intelligence foundation now ships and feeds this item.)*
-- [x] **My devices** — self-service per-user device list with "This isn't me" revoke. *(shipped in v0.7.0)*
-- [ ] **Geo / ASN blocking** — block or flag traffic by country or ASN. *(The GeoIP resolution foundation now ships; the block/flag rules are what's left.)*
-- [x] **Charts widget** — failure trend and Top-10 leaderboards. *(shipped in v0.6.0)*
+- [ ] **Geo / ASN blocking** — block or flag traffic by country or ASN. *(The GeoIP resolution foundation now ships, and the block/flag rules are what's left.)*
 - [ ] **Slack / Telegram / Webhook notifications** — deliver lockout alerts beyond email.
 - [ ] **Cloudflare integration** — push lockouts to the edge.
-- [x] **CSV export** — export attempts and sessions for compliance audits. *(shipped in v0.6.0)*
 
 ## Upgrading
 
@@ -578,9 +608,11 @@ Planned features, roughly in the order they are likely to land. Suggestions and 
 
 4. **Session drivers.** My Devices now supports non-database session stores (Redis/Valkey, `file`, `array`). With the `cookie` driver, signing out other browsers is impossible, so those actions are hidden with an explanatory notice. The admin Sessions page still requires the `database` driver.
 
-## Changelog and versions
+Previously delivered: My Devices (v0.7), Charts & CSV export (v0.6).
 
-Releases follow [Semantic Versioning](https://semver.org), and every change is listed in [CHANGELOG.md](CHANGELOG.md).
+## Changelog and upgrading
+
+Releases follow [Semantic Versioning](https://semver.org). Every change is listed in [CHANGELOG.md](CHANGELOG.md), including upgrade notes for breaking changes.
 
 ## Contributing
 
@@ -592,7 +624,7 @@ Please review [our security policy](.github/SECURITY.md) on how to report securi
 
 ## Credits
 
-- [Solution Forest](https://github.com/solutionforest)
+- [Solution Forest](https://github.com/solutionforest) — development and maintenance
 - [All Contributors](../../contributors)
 
 ## License
