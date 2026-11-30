@@ -20,7 +20,7 @@ beforeEach(function () {
         ->default()
         ->login();
 
-    Filament::registerPanel($panel);
+    $this->registerPanel($panel);
     Filament::setCurrentPanel($panel);
 });
 

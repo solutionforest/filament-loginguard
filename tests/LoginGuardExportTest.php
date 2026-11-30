@@ -31,7 +31,7 @@ beforeEach(function () {
         ->default()
         ->plugin(FilamentLoginGuardPlugin::make());
 
-    Filament::registerPanel($panel);
+    $this->registerPanel($panel);
     Filament::setCurrentPanel($panel);
 
     // The export flow persists an Export row with a real Eloquent user

@@ -216,7 +216,7 @@ it('does not recognize the actual revoked cookie token on the next login', funct
 
 it('terminates the real session through the My Devices this-isnt-me action', function () {
     $panel = Panel::make()->id('admin')->default()->plugin(FilamentLoginGuardPlugin::make());
-    Filament::registerPanel($panel);
+    $this->registerPanel($panel);
     Filament::setCurrentPanel($panel);
 
     $owner = UserFactory::new()->create();
@@ -236,7 +236,7 @@ it('terminates the real session through the My Devices this-isnt-me action', fun
 
 it('does not revoke another users device through a forged action argument', function () {
     $panel = Panel::make()->id('admin')->default()->plugin(FilamentLoginGuardPlugin::make());
-    Filament::registerPanel($panel);
+    $this->registerPanel($panel);
     Filament::setCurrentPanel($panel);
 
     $owner = UserFactory::new()->create();

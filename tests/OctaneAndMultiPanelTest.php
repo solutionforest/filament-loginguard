@@ -38,8 +38,8 @@ it('does not leak pages or user menu items onto panels that do not register Fila
         ->id('plain-portal')
         ->path('plain-portal');
 
-    Filament::registerPanel($adminPanel);
-    Filament::registerPanel($plainPanel);
+    $this->registerPanel($adminPanel);
+    $this->registerPanel($plainPanel);
 
     Filament::setCurrentPanel($plainPanel);
     Filament::bootCurrentPanel();
@@ -85,8 +85,8 @@ it('supports per-panel page toggles and per-panel authorization callbacks across
                 ->myDevicesPage(true, userMenu: false),
         );
 
-    Filament::registerPanel($opsPanel);
-    Filament::registerPanel($memberPanel);
+    $this->registerPanel($opsPanel);
+    $this->registerPanel($memberPanel);
 
     // Ops panel: has LoginGuard + MyDevices, no UserSessions, gated to superAdmin.
     Filament::setCurrentPanel($opsPanel);
@@ -127,7 +127,7 @@ it('authorizes against the active Filament panel auth guard in multi-guard apps'
                 ->authorizeAttemptsUsing(fn (Authenticatable $user): bool => $user->getAuthIdentifier() === $staffUser->id),
         );
 
-    Filament::registerPanel($staffPanel);
+    $this->registerPanel($staffPanel);
     Filament::setCurrentPanel($staffPanel);
 
     // Logged in ONLY on the panel's `staff` guard (default `web` guard is guest).
@@ -151,7 +151,7 @@ it('handles tenant panels safely before a tenant is resolved and never duplicate
         ->tenant($tenantModelClass::class)
         ->plugin(FilamentLoginGuardPlugin::make());
 
-    Filament::registerPanel($tenantPanel);
+    $this->registerPanel($tenantPanel);
     Filament::setCurrentPanel($tenantPanel);
 
     // Register dummy tenant-scoped routes to match Filament's runtime route signatures.
@@ -255,7 +255,7 @@ it('never falls back to the default guard user while a panel is current', functi
         ->authGuard('staff')
         ->plugin(FilamentLoginGuardPlugin::make()->authorizeAttemptsUsing(fn (Authenticatable $user): bool => true));
 
-    Filament::registerPanel($staffPanel);
+    $this->registerPanel($staffPanel);
     Filament::setCurrentPanel($staffPanel);
 
     // Signed in on `web` only; the panel's `staff` guard is a guest.

@@ -28,7 +28,7 @@ beforeEach(function (): void {
         ->default()
         ->plugin(FilamentLoginGuardPlugin::make());
 
-    Filament::registerPanel($panel);
+    $this->registerPanel($panel);
     Filament::setCurrentPanel($panel);
 
     config()->set('session.lifetime', 120);

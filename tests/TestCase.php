@@ -9,6 +9,8 @@ use Filament\FilamentServiceProvider;
 use Filament\Forms\FormsServiceProvider;
 use Filament\Infolists\InfolistsServiceProvider;
 use Filament\Notifications\NotificationsServiceProvider;
+use Filament\Panel;
+use Filament\PanelRegistry;
 use Filament\Schemas\SchemasServiceProvider;
 use Filament\Support\SupportServiceProvider;
 use Filament\Tables\TablesServiceProvider;
@@ -38,6 +40,22 @@ class TestCase extends Orchestra
         Factory::guessFactoryNamesUsing(
             fn (string $modelName) => 'SolutionForest\\FilamentLoginGuard\\Database\\Factories\\' . class_basename($modelName) . 'Factory'
         );
+    }
+
+    /**
+     * Register a panel immediately, instead of through the lazy
+     * `Filament::registerPanel()` facade.
+     *
+     * Since Filament 5.12, `Filament::registerPanel()` only queues a
+     * `resolving()` callback on the `PanelRegistry`. In tests the registry is
+     * already resolved once the app has booted, so that callback never fires
+     * and the panel is never registered. Queue jobs (for example the export
+     * jobs' `RestorePanel` middleware) look panels up via `Filament::getPanels()`,
+     * so panels must actually exist in the registry.
+     */
+    protected function registerPanel(Panel $panel): void
+    {
+        app(PanelRegistry::class)->register($panel);
     }
 
     protected function getPackageProviders($app)
