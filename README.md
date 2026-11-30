@@ -79,11 +79,11 @@ A foundation layer that resolves the login IP to country / city / ASN / coordina
 - **CSV export** — attempts and sessions, via Filament's export system.
 - **Gate-based authorization** — every page and action can be gated independently.
 
-![Login Attempts page](.github/art/attempts-page.png)
+![Login Attempts page](.github/art/attempts-page.jpg)
 
-![User Sessions page](.github/art/sessions-page.png)
+![User Sessions page](.github/art/sessions-page.jpg)
 
-![My Devices page](.github/art/my-devices-page.png)
+![My Devices page](.github/art/my-devices-page.jpg)
 
 ## Requirements
 
