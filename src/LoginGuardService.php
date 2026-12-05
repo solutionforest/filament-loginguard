@@ -406,10 +406,7 @@ final class LoginGuardService
                 return new LockoutResult(locked: false);
             }
 
-            $seconds = $maxLockedUntil !== null
-                ? (int) $now->diffInSeconds($maxLockedUntil)
-                : 0;
-            $seconds = max(0, $seconds);
+            $seconds = max(0, (int) $now->diffInSeconds($maxLockedUntil));
 
             return new LockoutResult(
                 locked: true,
