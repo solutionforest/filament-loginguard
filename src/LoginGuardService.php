@@ -2,6 +2,7 @@
 
 namespace SolutionForest\FilamentLoginGuard;
 
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -68,10 +69,13 @@ final class LoginGuardService
 
     public function remainingLockSeconds(string $ip, ?string $email): int
     {
-        /** @var string|null $lockedUntil */
-        $lockedUntil = $this->activeLocksQuery($ip, $email)->max('locked_until');
+        $lockedUntil = $this->activeLocksQuery($ip, $email)->toBase()->max('locked_until');
 
-        return $lockedUntil !== null ? (int) now()->diffInSeconds($lockedUntil) : 0;
+        if (is_string($lockedUntil) || $lockedUntil instanceof DateTimeInterface) {
+            return (int) now()->diffInSeconds($lockedUntil);
+        }
+
+        return 0;
     }
 
     /**
@@ -80,10 +84,13 @@ final class LoginGuardService
      */
     public function lockFor(?string $ip, ?string $email): ?Carbon
     {
-        /** @var string|null $lockedUntil */
-        $lockedUntil = $this->activeLocksQuery($ip, $email)->max('locked_until');
+        $lockedUntil = $this->activeLocksQuery($ip, $email)->toBase()->max('locked_until');
 
-        return $lockedUntil !== null ? Carbon::parse($lockedUntil) : null;
+        if ($lockedUntil instanceof DateTimeInterface) {
+            return Carbon::instance($lockedUntil);
+        }
+
+        return is_string($lockedUntil) ? Carbon::parse($lockedUntil) : null;
     }
 
     /**
