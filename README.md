@@ -91,13 +91,13 @@ A foundation layer that resolves the login IP to country / city / ASN / coordina
 | --- | --- |
 | PHP | 8.3, 8.4 |
 | Laravel | 12, 13 |
-| Filament | 5.8.3 or later |
+| Filament | 5.12.1 or later |
 | Database | Any Laravel-supported database (MySQL / MariaDB, PostgreSQL, SQLite, SQL Server) |
 | Session driver | `database` for the admin Sessions page; My Devices also supports Redis/Valkey, `file` and `array` (`cookie`: no remote sign-out) |
 | Queue | Optional — for lockout emails and CSV export |
 | Optional | `geoip2/geoip2` + MaxMind GeoLite2 files, for IP intelligence |
 
-> Earlier Filament 5.x releases carry known security advisories — require at least 5.8.3. Laravel 11 is end-of-life and no longer supported.
+> Earlier Filament 5.x releases carry known security advisories — require at least 5.12.1. Laravel 11 is end-of-life and no longer supported.
 
 Every combination of PHP and Laravel is tested on each push. See [Quality](#quality).
 
@@ -516,7 +516,7 @@ Every push runs the [compatibility suite](.github/workflows/tests.yml), [extende
 
 | Check | What it covers |
 | --- | --- |
-| Pest | 250+ tests on PHP 8.3 and 8.4 × Laravel 12 and 13, Ubuntu and Windows, plus the oldest supported Filament, 5.8.3 |
+| Pest | 250+ tests on PHP 8.3 and 8.4 × Laravel 12 and 13, Ubuntu and Windows, plus the oldest supported Filament, 5.12.1 |
 | Database integration | The complete Pest suite on strict MySQL 8.4, in addition to the SQLite compatibility matrix |
 | Concurrency | Eight independent PHP processes call the production login service together; checks first successful logins, new failure pairs, exact counters, fixed-window rollover, IP/email aggregate lockouts and preservation of an active ban on SQLite and MySQL. The MySQL job repeats all seven scenarios three times |
 | Browser | Chromium exercises login protection and the My Devices revocation flow against the Workbench application |
