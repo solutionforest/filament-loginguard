@@ -2,6 +2,21 @@
 
 All notable changes to `filament-loginguard` will be documented in this file.
 
+## v0.8.1 - 2026-12-05
+
+Dependency maintenance release. No application code or public API changes.
+
+### Changed
+
+- Bump GitHub Actions dependencies:
+  - `zizmorcore/zizmor-action` from 0.6.2 to 0.9.2
+  - `actions/upload-artifact` from 6.0.0 to 7.0.2
+  - `stefanzweifel/changelog-updater-action` from 1.12.0 to 1.13.3
+  - `actions/setup-node` from 6.5.0 to 7.1.0
+  - `stefanzweifel/git-auto-commit-action` from 7.2.0 to 7.2.1
+  - `shivammathur/setup-php` from 2.37.2 to 2.40.0
+  
+
 ## Unreleased
 
 ## v0.8.0 - 2026-11-28
@@ -11,11 +26,15 @@ See [Upgrading from 0.7.x to 0.8.0](README.md#from-07x-to-080) in the README.
 ### Added
 
 - **Multi-panel and tenancy support.** `FilamentLoginGuardPlugin` gains a per-panel API: `loginGuardPage()`, `userSessionsPage()`, `myDevicesPage(condition, userMenu:)` and the `authorizeAttemptsUsing()` / `authorizeUnblockUsing()` / `authorizeSessionsUsing()` / `authorizeRevokeUsing()` callbacks, which take precedence over the `pages.*.authorize*` config abilities. Authorization is evaluated against the current panel's auth guard. On tenant panels the My Devices user-menu item stays hidden until a tenant is resolved (no `UrlGenerationException` on `/login`).
+  
 - **Non-database session drivers** (Redis/Valkey, file, array) for My Devices. Sessions are destroyed through the configured session handler instead of the `sessions` table, and a device session counts as live while its mapping was seen within `session.lifetime`; the mapping is refreshed at most once a minute while the session is in use.
+  
 - Feature regressions for correct-password lockouts and expiry, independent page/action permissions, actual CSV downloads and values, statistics/chart boundaries, cookie identities, session lifecycle and retention, and real MaxMind fixture lookups. MaxMind's synthetic MIT-licensed test databases are included with upstream attribution; production GeoLite databases are not bundled.
+  
 - Extended CI for strict MySQL 8.4 integration, independent-process concurrency on SQLite and MySQL, Chromium login/device workflows, and downloadable PCOV coverage reports.
-
+  
 - **IP intelligence (GeoIP enrichment) foundation** — the first, independently-shippable layer for risk-based login. It only *produces* signals; it never blocks or challenges a login on its own.
+  
   - `IpLocation` value object (country / country name / city / subdivision / latitude / longitude / accuracy radius / ASN / ASN organization) and an `IpIntelligence` interface with a single `MaxmindIpIntelligence` implementation that reads local GeoLite2-Country / -City / -ASN `.mmdb` files. The `Reader` is cached per database kind, guarded by `class_exists()` (the package is optional) and degrades silently to `null` on any error — IP intelligence can never break the login flow.
   - `ip_intel` config section: `enabled` (default **`false`**), `databases.{country,city,asn}` (each optional), and `novelty_window_days` (default `90`).
   - `filament_loginguard_location_history` aggregate table + `LocationHistory` model (`record()` / `isNewCountry()` / `isNewAsn()`) keyed by `guard + user_type + user_identifier + country + asn` for O(1) "new country / new ASN" lookups.
@@ -23,6 +42,7 @@ See [Upgrading from 0.7.x to 0.8.0](README.md#from-07x-to-080) in the README.
   - `geoip2/geoip2` added to `suggest` (and `require-dev` for tests/analysis).
   - `filament-loginguard:ip-intel:test` diagnostic command — reports whether the feature is enabled, whether `geoip2/geoip2` is installed, each database's path/state, and the resolved signals for a test IP (exit code `1` when nothing resolves).
   - **Country badge** on the Login Attempts admin table: each IP shows its most recently resolved country (ISO code), eager-loaded via an of-many relationship. ASN is deliberately not shown.
+  
 
 ### Fixed
 
@@ -124,7 +144,7 @@ Repairs the v0.5 → v0.6 schema/lock-state upgrade path. If you upgraded straig
 - **Breaking:** lockout history rows are now scoped (`ip` or `email` set, the other null) instead of always carrying both values.
 
 > [!WARNING]
-> **Upgrade from v0.5.0:** v0.6.0 edited the already-released history migration instead of adding an alter migration, so databases that ran the v0.5 migrations kept NOT NULL history columns and never received the scoped schema. **Do not stop at v0.6.0 — upgrade straight to v0.6.1**, which ships the alter migration and backfills the locks table. Also note that existing v0.5 locks are not carried into v0.6.0's locks table until v0.6.1's backfill runs.
+**Upgrade from v0.5.0:** v0.6.0 edited the already-released history migration instead of adding an alter migration, so databases that ran the v0.5 migrations kept NOT NULL history columns and never received the scoped schema. **Do not stop at v0.6.0 — upgrade straight to v0.6.1**, which ships the alter migration and backfills the locks table. Also note that existing v0.5 locks are not carried into v0.6.0's locks table until v0.6.1's backfill runs.
 
 ## v0.5.0 - 2026-09-28
 
